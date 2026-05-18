@@ -1,0 +1,1 @@
+ALTER TABLE `products` ADD `isFeatured` integer DEFAULT false NOT NULL;

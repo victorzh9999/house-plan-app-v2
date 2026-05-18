@@ -1,0 +1,1 @@
+ALTER TABLE `productImages` ADD `type` text DEFAULT 'image' NOT NULL;
