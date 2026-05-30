@@ -67,4 +67,5 @@ Thumbs.db
 *.tgz
 *.tar.gz
 web-dist/
+cloudflare-dist/
 .cache/

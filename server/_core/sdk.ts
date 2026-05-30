@@ -1,8 +1,6 @@
 import { AXIOS_TIMEOUT_MS, COOKIE_NAME, ONE_YEAR_MS } from "../../shared/const.js";
 import { ForbiddenError } from "../../shared/_core/errors.js";
-import axios, { type AxiosInstance } from "axios";
 import { parse as parseCookieHeader } from "cookie";
-import type { Request } from "express";
 import { SignJWT, jwtVerify } from "jose";
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
@@ -14,6 +12,19 @@ import type {
   GetUserInfoWithJwtRequest,
   GetUserInfoWithJwtResponse,
 } from "./types/manusTypes";
+
+type HeaderMap = Headers | Record<string, any>;
+type AuthRequestLike = {
+  headers: HeaderMap;
+};
+
+function getHeader(headers: HeaderMap, key: string): string | undefined {
+  if (headers instanceof Headers) return headers.get(key) ?? undefined;
+  const value = headers[key] ?? headers[key.toLowerCase()];
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
 // Utility function
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0;
@@ -30,12 +41,38 @@ const GET_USER_INFO_PATH = `/webdev.v1.WebDevAuthPublicService/GetUserInfo`;
 const GET_USER_INFO_WITH_JWT_PATH = `/webdev.v1.WebDevAuthPublicService/GetUserInfoWithJwt`;
 
 class OAuthService {
-  constructor(private client: ReturnType<typeof axios.create>) {
+  constructor(private baseUrl: string) {
   }
 
   private decodeState(state: string): string {
     const redirectUri = atob(state);
     return redirectUri;
+  }
+
+  async post<T>(path: string, payload: unknown): Promise<T> {
+    const baseUrl = this.baseUrl || ENV.oAuthServerUrl;
+    if (!baseUrl) {
+      throw new Error("OAUTH_SERVER_URL is not configured");
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), AXIOS_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(new URL(path, baseUrl).toString(), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(`OAuth request failed (${response.status}): ${JSON.stringify(data)}`);
+      }
+      return data as T;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   async getTokenByCode(code: string, state: string): Promise<ExchangeTokenResponse> {
@@ -46,33 +83,21 @@ class OAuthService {
       redirectUri: this.decodeState(state),
     };
 
-    const { data } = await this.client.post<ExchangeTokenResponse>(EXCHANGE_TOKEN_PATH, payload);
-
-    return data;
+    return this.post<ExchangeTokenResponse>(EXCHANGE_TOKEN_PATH, payload);
   }
 
   async getUserInfoByToken(token: ExchangeTokenResponse): Promise<GetUserInfoResponse> {
-    const { data } = await this.client.post<GetUserInfoResponse>(GET_USER_INFO_PATH, {
+    return this.post<GetUserInfoResponse>(GET_USER_INFO_PATH, {
       accessToken: token.accessToken,
     });
-
-    return data;
   }
 }
 
-const createOAuthHttpClient = (): AxiosInstance =>
-  axios.create({
-    baseURL: ENV.oAuthServerUrl,
-    timeout: AXIOS_TIMEOUT_MS,
-  });
-
 class SDKServer {
-  private readonly client: AxiosInstance;
   private readonly oauthService: OAuthService;
 
-  constructor(client: AxiosInstance = createOAuthHttpClient()) {
-    this.client = client;
-    this.oauthService = new OAuthService(this.client);
+  constructor() {
+    this.oauthService = new OAuthService(ENV.oAuthServerUrl);
   }
 
   private deriveLoginMethod(
@@ -236,7 +261,7 @@ class SDKServer {
       projectId: ENV.appId,
     };
 
-    const { data } = await this.client.post<GetUserInfoWithJwtResponse>(
+    const data = await this.oauthService.post<GetUserInfoWithJwtResponse>(
       GET_USER_INFO_WITH_JWT_PATH,
       payload,
     );
@@ -252,9 +277,9 @@ class SDKServer {
     } as GetUserInfoWithJwtResponse;
   }
 
-  async authenticateRequest(req: Request): Promise<User> {
-    const cookies = this.parseCookies(req.headers.cookie);
-    const authHeader = req.headers.authorization;
+  async authenticateRequest(req: AuthRequestLike): Promise<User> {
+    const cookies = this.parseCookies(getHeader(req.headers, "cookie"));
+    const authHeader = getHeader(req.headers, "authorization");
     const bearerToken =
       typeof authHeader === "string" && authHeader.startsWith("Bearer ")
         ? authHeader.slice("Bearer ".length).trim()

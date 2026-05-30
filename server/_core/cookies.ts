@@ -1,53 +1,71 @@
-import type { CookieOptions, Request } from "express";
-
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
+type HeaderMap = Headers | Record<string, any>;
+type RequestLike = {
+  headers: HeaderMap;
+  hostname?: string;
+  protocol?: string;
+  secure?: boolean;
+  url?: string;
+};
+
+type CookieOptions = {
+  domain?: string;
+  httpOnly?: boolean;
+  path?: string;
+  sameSite?: "lax" | "strict" | "none";
+  secure?: boolean;
+};
+
+function getHeader(headers: HeaderMap, key: string): string | undefined {
+  if (headers instanceof Headers) return headers.get(key) ?? undefined;
+  const value = headers[key] ?? headers[key.toLowerCase()];
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
 function isIpAddress(host: string) {
-  // Basic IPv4 check and IPv6 presence detection.
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true;
   return host.includes(":");
 }
 
-function isSecureRequest(req: Request) {
-  if (req.protocol === "https") return true;
-
-  const forwardedProto = req.headers["x-forwarded-proto"];
-  if (!forwardedProto) return false;
-
-  const protoList = Array.isArray(forwardedProto) ? forwardedProto : forwardedProto.split(",");
-
-  return protoList.some((proto) => proto.trim().toLowerCase() === "https");
+function getHostname(req: RequestLike) {
+  if (req.hostname) return req.hostname;
+  if (req.url) return new URL(req.url).hostname;
+  const host = getHeader(req.headers, "x-forwarded-host") ?? getHeader(req.headers, "host") ?? "";
+  return host.split(":")[0];
 }
 
-/**
- * Extract parent domain for cookie sharing across subdomains.
- * e.g., "3000-xxx.manuspre.computer" -> ".manuspre.computer"
- * This allows cookies set by 3000-xxx to be read by 8081-xxx
- */
+function isSecureRequest(req: RequestLike) {
+  if (req.protocol === "https") return true;
+  if (req.secure) return true;
+  if (req.url && new URL(req.url).protocol === "https:") return true;
+
+  const forwardedProto = getHeader(req.headers, "x-forwarded-proto");
+  if (!forwardedProto) return false;
+
+  return forwardedProto
+    .split(",")
+    .some((proto) => proto.trim().toLowerCase() === "https");
+}
+
 function getParentDomain(hostname: string): string | undefined {
-  // Don't set domain for localhost or IP addresses
   if (LOCAL_HOSTS.has(hostname) || isIpAddress(hostname)) {
     return undefined;
   }
 
-  // Split hostname into parts
   const parts = hostname.split(".");
-
-  // Need at least 3 parts for a subdomain (e.g., "3000-xxx.manuspre.computer")
-  // For "manuspre.computer", we can't set a parent domain
   if (parts.length < 3) {
     return undefined;
   }
 
-  // Return parent domain with leading dot (e.g., ".manuspre.computer")
-  // This allows cookie to be shared across all subdomains
   return "." + parts.slice(-2).join(".");
 }
 
 export function getSessionCookieOptions(
-  req: Request,
+  req: RequestLike,
 ): Pick<CookieOptions, "domain" | "httpOnly" | "path" | "sameSite" | "secure"> {
-  const hostname = req.hostname;
+  const hostname = getHostname(req);
   const domain = getParentDomain(hostname);
   const isSecure = isSecureRequest(req);
   const isLocalhost = LOCAL_HOSTS.has(hostname);
@@ -56,7 +74,6 @@ export function getSessionCookieOptions(
     domain,
     httpOnly: true,
     path: "/",
-    // For localhost, use 'lax' instead of 'none' since we're not using HTTPS
     sameSite: isLocalhost ? "lax" : "none",
     secure: isSecure,
   };

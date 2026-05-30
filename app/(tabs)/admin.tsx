@@ -561,13 +561,13 @@ export default function AdminScreen() {
                 </View>
                 <View className="flex-1 bg-surface p-4 rounded-lg border border-border">
                   <Text className="text-2xl font-bold text-green-600">
-                    {users.filter(u => u.status === "active").length}
+                    {users.filter((u: any) => u.status === "active").length}
                   </Text>
                   <Text className="text-sm text-muted">Active</Text>
                 </View>
                 <View className="flex-1 bg-surface p-4 rounded-lg border border-border">
                   <Text className="text-2xl font-bold text-red-600">
-                    {users.filter(u => u.status === "blocked").length}
+                    {users.filter((u: any) => u.status === "blocked").length}
                   </Text>
                   <Text className="text-sm text-muted">Blocked</Text>
                 </View>
@@ -575,7 +575,7 @@ export default function AdminScreen() {
 
               {/* Users List */}
               <Text className="text-xl font-bold text-foreground mb-2">All Users</Text>
-              {users.map((u) => (
+              {users.map((u: any) => (
                 <View
                   key={u.id}
                   className={`bg-surface border rounded-lg p-4 ${

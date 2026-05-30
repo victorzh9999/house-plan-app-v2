@@ -433,8 +433,12 @@ export const appRouter = router({
 
         // Build return/cancel URLs
         const req = ctx.req as any;
-        const protocol = req.headers["x-forwarded-proto"] ?? (req.secure ? "https" : "http");
-        const host = req.headers["x-forwarded-host"] ?? req.headers["host"] ?? "localhost";
+        const getHeader = (key: string) => {
+          if (req.headers instanceof Headers) return req.headers.get(key);
+          return req.headers?.[key] ?? req.headers?.[key.toLowerCase()];
+        };
+        const protocol = getHeader("x-forwarded-proto") ?? (req.secure ? "https" : "http");
+        const host = getHeader("x-forwarded-host") ?? getHeader("host") ?? "localhost";
         const baseUrl = ENV.appBaseUrl || `${protocol}://${host}`;
 
         const returnUrl = `${baseUrl}/order/paypal-success?localOrderId=${orderId}`;

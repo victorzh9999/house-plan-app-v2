@@ -1,30 +1,56 @@
 import { eq, and } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import Database from "better-sqlite3";
+import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { InsertUser, users, products, drawings, productImages, cartItems, orders, orderItems, modificationRequests, customizationRequests, Product, Drawing, ProductImage, CartItem, Order, OrderItem, ModificationRequest, CustomizationRequest, InsertProduct, InsertDrawing, InsertProductImage, InsertCartItem, InsertOrder, InsertOrderItem, InsertModificationRequest, InsertCustomizationRequest } from "../drizzle/schema";
 import { ENV } from "./_core/env";
-import { fileURLToPath } from "url";
-import { dirname, join } from "path";
-import * as fs from "fs";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+type AppDb = ReturnType<typeof drizzleD1> | any;
 
-let _db: ReturnType<typeof drizzle> | null = null;
+let _db: AppDb | null = null;
+let _d1: any | null = null;
+let _isCloudflareDb = false;
+
+export function configureDatabase(bindings: { d1?: any }) {
+  if (bindings.d1 && bindings.d1 !== _d1) {
+    _d1 = bindings.d1;
+    _db = drizzleD1(bindings.d1);
+    _isCloudflareDb = true;
+  }
+}
 
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db) {
     try {
-      const dbPath = process.env.DATABASE_URL || join(__dirname, "../local.db");
+      const processEnv = (typeof process !== "undefined" ? process.env : {}) as Record<
+        string,
+        string | undefined
+      >;
+      const dbPath = processEnv.DATABASE_URL || "./local.db";
+      const betterSqlite3Name = "better-sqlite3";
+      const drizzleName = "drizzle-orm/better-sqlite3";
+      const { default: Database } = await import(betterSqlite3Name);
+      const { drizzle } = await import(drizzleName);
       const sqlite = new Database(dbPath);
       _db = drizzle(sqlite);
+      _isCloudflareDb = false;
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
     }
   }
   return _db;
+}
+
+async function insertAndReturnId(table: any, data: unknown): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const rows = await db.insert(table).values(data).returning({ id: table.id });
+  const id = rows?.[0]?.id;
+  if (typeof id !== "number") {
+    throw new Error("Insert did not return an id");
+  }
+  return id;
 }
 
 export async function upsertUser(user: InsertUser): Promise<void> {
@@ -194,24 +220,16 @@ export async function getProductById(id: number): Promise<Product | undefined> {
 }
 
 export async function createProduct(data: InsertProduct): Promise<number> {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  // Create folder structure for the product
-  if (data.name) {
+  if (data.name && !_isCloudflareDb) {
     const safeName = data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const { join } = await import("path");
+    const fs = await import("fs");
     const assetsPath = join(process.cwd(), "assets");
-    const productImagesPath = join(assetsPath, "images", "products", safeName);
-    const productDrawingsPath = join(assetsPath, "drawings", safeName);
-    
-    // Create directories if they don't exist
-    fs.mkdirSync(productImagesPath, { recursive: true });
-    fs.mkdirSync(productDrawingsPath, { recursive: true });
-    
+    fs.mkdirSync(join(assetsPath, "images", "products", safeName), { recursive: true });
+    fs.mkdirSync(join(assetsPath, "drawings", safeName), { recursive: true });
   }
-  
-  const result = await db.insert(products).values(data);
-  return Number((result as any).lastInsertRowid || (result as any).insertId);
+
+  return insertAndReturnId(products, data);
 }
 
 export async function updateProduct(id: number, data: Partial<InsertProduct>): Promise<void> {
@@ -242,11 +260,7 @@ export async function getDrawingsByProductId(productId: number): Promise<Drawing
 }
 
 export async function createDrawing(data: InsertDrawing): Promise<number> {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  const result = await db.insert(drawings).values(data);
-  return Number((result as any).lastInsertRowid || (result as any).insertId);
+  return insertAndReturnId(drawings, data);
 }
 
 // Cart queries
@@ -258,11 +272,7 @@ export async function getCartItems(userId: number): Promise<CartItem[]> {
 }
 
 export async function addToCart(data: InsertCartItem): Promise<number> {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  const result = await db.insert(cartItems).values(data);
-  return Number((result as any).lastInsertRowid || (result as any).insertId);
+  return insertAndReturnId(cartItems, data);
 }
 
 export async function removeFromCart(id: number, userId: number): Promise<void> {
@@ -288,12 +298,7 @@ export async function getUserOrders(userId: number): Promise<Order[]> {
 }
 
 export async function createOrder(data: InsertOrder): Promise<number> {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  const result = await db.insert(orders).values(data);
-  const insertId = (result as any).lastInsertRowid || (result as any).insertId;
-  return Number(insertId);
+  return insertAndReturnId(orders, data);
 }
 
 export async function getOrderById(id: number): Promise<Order | undefined> {
@@ -319,11 +324,7 @@ export async function getOrderItems(orderId: number): Promise<OrderItem[]> {
 }
 
 export async function createOrderItem(data: InsertOrderItem): Promise<number> {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  const result = await db.insert(orderItems).values(data);
-  return Number((result as any).lastInsertRowid || (result as any).insertId);
+  return insertAndReturnId(orderItems, data);
 }
 
 // Modification requests queries
@@ -335,11 +336,7 @@ export async function getUserModificationRequests(userId: number): Promise<Modif
 }
 
 export async function createModificationRequest(data: InsertModificationRequest): Promise<number> {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  const result = await db.insert(modificationRequests).values(data);
-  return Number((result as any).lastInsertRowid || (result as any).insertId);
+  return insertAndReturnId(modificationRequests, data);
 }
 
 export async function getModificationRequestById(id: number): Promise<ModificationRequest | undefined> {
@@ -359,11 +356,7 @@ export async function getUserCustomizationRequests(userId: number): Promise<Cust
 }
 
 export async function createCustomizationRequest(data: InsertCustomizationRequest): Promise<number> {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  const result = await db.insert(customizationRequests).values(data);
-  return Number((result as any).lastInsertRowid || (result as any).insertId);
+  return insertAndReturnId(customizationRequests, data);
 }
 
 export async function getCustomizationRequestById(id: number): Promise<CustomizationRequest | undefined> {
@@ -397,11 +390,7 @@ export async function getProductImages(productId: number): Promise<ProductImage[
 }
 
 export async function createProductImage(data: InsertProductImage): Promise<number> {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  const result = await db.insert(productImages).values(data);
-  return Number((result as any).lastInsertRowid || (result as any).insertId);
+  return insertAndReturnId(productImages, data);
 }
 
 export async function deleteProductImages(productId: number): Promise<void> {

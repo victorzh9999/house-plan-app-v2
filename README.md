@@ -127,6 +127,7 @@ house_plans_app/
 | `npm run ios` | Run on iOS simulator |
 | `npm run android` | Run on Android emulator |
 | `npm run build` | Build backend for production |
+| `npm run deploy:cloudflare` | Build and deploy the full app to Cloudflare Workers |
 | `npm start` | Run production backend |
 | `npm run db:push` | Generate & run database migrations |
 | `npm test` | Run tests |
@@ -156,6 +157,7 @@ BUILT_IN_FORGE_API_KEY=           # LLM API key
 | File | Description |
 |---|---|
 | [docs/WORKFLOW.md](docs/WORKFLOW.md) | Full workflow — auth, orders, AI, admin |
+| [docs/CLOUDFLARE_DEPLOY.md](docs/CLOUDFLARE_DEPLOY.md) | Cloudflare Workers, D1, and R2 deployment guide |
 | [docs/HOW_TO_ADD_PRODUCTS.md](docs/HOW_TO_ADD_PRODUCTS.md) | How to add house plan products |
 | [docs/QUICK_START_PRODUCTS.md](docs/QUICK_START_PRODUCTS.md) | Fast product setup guide |
 | [docs/design.md](docs/design.md) | UI/UX design notes |

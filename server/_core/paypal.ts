@@ -1,3 +1,5 @@
+import { ENV } from "./env";
+
 /**
  * PayPal Orders API v2 helpers (server-side only).
  * Uses the REST redirect flow (no client-side JS SDK needed).
@@ -8,22 +10,27 @@
  *   PAYPAL_MODE           – "sandbox" | "live"  (default: "sandbox")
  */
 
-const BASE_URL =
-  process.env.PAYPAL_MODE === "live"
+const getBaseUrl = () =>
+  ENV.paypalMode === "live"
     ? "https://api-m.paypal.com"
     : "https://api-m.sandbox.paypal.com";
 
+function base64Encode(value: string) {
+  if (typeof btoa === "function") return btoa(value);
+  return Buffer.from(value).toString("base64");
+}
+
 async function getAccessToken(): Promise<string> {
-  const clientId = process.env.PAYPAL_CLIENT_ID;
-  const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
+  const clientId = ENV.paypalClientId;
+  const clientSecret = ENV.paypalClientSecret;
 
   if (!clientId || !clientSecret) {
     throw new Error("PayPal credentials not configured. Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET.");
   }
 
-  const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+  const credentials = base64Encode(`${clientId}:${clientSecret}`);
 
-  const res = await fetch(`${BASE_URL}/v1/oauth2/token`, {
+  const res = await fetch(`${getBaseUrl()}/v1/oauth2/token`, {
     method: "POST",
     headers: {
       Authorization: `Basic ${credentials}`,
@@ -55,7 +62,7 @@ export async function createPayPalOrder(
 ): Promise<CreateOrderResult> {
   const token = await getAccessToken();
 
-  const res = await fetch(`${BASE_URL}/v2/checkout/orders`, {
+  const res = await fetch(`${getBaseUrl()}/v2/checkout/orders`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -103,7 +110,7 @@ export async function createPayPalOrder(
 export async function capturePayPalOrder(paypalOrderId: string): Promise<any> {
   const token = await getAccessToken();
 
-  const res = await fetch(`${BASE_URL}/v2/checkout/orders/${paypalOrderId}/capture`, {
+  const res = await fetch(`${getBaseUrl()}/v2/checkout/orders/${paypalOrderId}/capture`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,

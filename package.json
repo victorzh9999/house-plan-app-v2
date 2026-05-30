@@ -11,8 +11,12 @@
     "dev:server": "cross-env NODE_ENV=development tsx watch server/_core/index.ts",
     "dev:metro": "cross-env EXPO_USE_METRO_WORKSPACE_ROOT=1 expo start --web --port 8081",
     "build:web": "expo export --platform web --output-dir web-dist",
+    "build:cloudflare:web": "expo export --platform web --output-dir cloudflare-dist",
     "build:server": "esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
     "build": "npm run build:web && npm run build:server",
+    "deploy:cloudflare": "npm run build:cloudflare:web && wrangler deploy",
+    "dev:cloudflare": "npm run build:cloudflare:web && wrangler dev",
+    "db:cloudflare:apply": "wrangler d1 migrations apply house-plans-db --remote",
     "start": "cross-env NODE_ENV=production node dist/index.js",
     "check": "tsc --noEmit",
     "lint": "expo lint",
@@ -99,6 +103,7 @@
     "tailwindcss": "^3.4.17",
     "tsx": "^4.21.0",
     "typescript": "~5.9.3",
-    "vitest": "^2.1.9"
+    "vitest": "^2.1.9",
+    "wrangler": "^4.18.0"
   }
 }
