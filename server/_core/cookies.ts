@@ -74,7 +74,7 @@ export function getSessionCookieOptions(
     domain,
     httpOnly: true,
     path: "/",
-    sameSite: isLocalhost ? "lax" : "none",
+    sameSite: "lax",
     secure: isSecure,
   };
 }

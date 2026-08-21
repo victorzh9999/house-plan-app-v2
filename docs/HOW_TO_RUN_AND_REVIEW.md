@@ -305,7 +305,39 @@ Or stop every process listening on the app's local ports in one command:
 $ports = 3001,8081; Get-NetTCPConnection -LocalPort $ports -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }
 ```
 
-## 11. Troubleshooting Local Development
+## 11. Reset the Admin Account
+
+If you forgot which account is admin, list admin users first.
+
+Local database:
+
+```sh
+npm run admin:local -- list
+```
+
+Cloudflare production D1:
+
+```sh
+npm run admin:cloudflare -- list
+```
+
+If you know the admin email but forgot the password, reset it:
+
+```sh
+npm run admin:local -- reset admin@example.com "NewPassword123!"
+npm run admin:cloudflare -- reset admin@example.com "NewPassword123!"
+```
+
+If there is no admin account, create one. If the email already exists, this command updates that account to an active admin and sets the new password.
+
+```sh
+npm run admin:local -- create admin@example.com "NewPassword123!" "HomeUp Admin"
+npm run admin:cloudflare -- create admin@example.com "NewPassword123!" "HomeUp Admin"
+```
+
+After resetting production, clear the old `app_session_id` cookie for `homeuponline.com`, then sign in with the new password. Do not commit real admin passwords to git or put them in docs.
+
+## 12. Troubleshooting Local Development
 
 ### `npm run dev:local` fails with `spawn EPERM`
 
@@ -362,3 +394,25 @@ Expected result:
 - Web app probe returns HTTP 200.
 - Health probe returns HTTP 200.
 - Product API returns seeded product JSON.
+
+### Sign-in does not stay signed in
+
+Production sign-in depends on a valid `JWT_SECRET` Worker secret and a session
+cookie from `homeuponline.com`.
+
+Set the production secret:
+
+```sh
+npx wrangler secret put JWT_SECRET
+npm run deploy:cloudflare
+```
+
+The app should return a cookie like:
+
+```txt
+app_session_id=<token>; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax
+```
+
+If sign-in still loops after deploying a fix, clear the old `app_session_id`
+cookie for `homeuponline.com` in the browser and sign in again. Old cookies
+created with a missing or changed `JWT_SECRET` cannot be verified.

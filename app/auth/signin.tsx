@@ -6,6 +6,7 @@ import { trpc } from "@/lib/trpc";
 
 export default function SigninScreen() {
   const router = useRouter();
+  const utils = trpc.useUtils();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -15,6 +16,7 @@ export default function SigninScreen() {
 
   const signinMutation = trpc.auth.signin.useMutation({
     onSuccess: async () => {
+      await utils.auth.me.invalidate();
       // Show success message
       if (Platform.OS === 'web') {
         alert("✅ Signed in successfully!");

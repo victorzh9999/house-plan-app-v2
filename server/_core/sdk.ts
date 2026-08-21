@@ -32,7 +32,7 @@ const isNonEmptyString = (value: unknown): value is string =>
 export type SessionPayload = {
   openId?: string;
   userId?: number;
-  appId: string;
+  appId?: string;
   name: string;
 };
 
@@ -175,7 +175,7 @@ class SDKServer {
     return this.signSession(
       {
         openId,
-        appId: ENV.appId,
+        appId: ENV.appId || "house-plans-app",
         name: options.name || "",
       },
       options,
@@ -190,7 +190,7 @@ class SDKServer {
       {
         userId: user.id,
         openId: user.openId ?? undefined,
-        appId: ENV.appId,
+        appId: ENV.appId || "house-plans-app",
         name: user.name || "",
       },
       options,
@@ -209,7 +209,7 @@ class SDKServer {
     return new SignJWT({
       openId: payload.openId,
       userId: payload.userId,
-      appId: payload.appId,
+      appId: payload.appId || "house-plans-app",
       name: payload.name,
     })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })

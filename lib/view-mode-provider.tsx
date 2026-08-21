@@ -11,7 +11,7 @@ type ViewModeContextValue = {
 const ViewModeContext = createContext<ViewModeContextValue | null>(null);
 
 export function ViewModeProvider({ children }: { children: React.ReactNode }) {
-  const [viewMode, setViewMode] = useState<ViewMode>("desktop");
+  const [viewMode, setViewMode] = useState<ViewMode>("mobile");
 
   const toggleViewMode = useCallback(() => {
     setViewMode((prev) => (prev === "desktop" ? "mobile" : "desktop"));

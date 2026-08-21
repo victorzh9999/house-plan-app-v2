@@ -39,6 +39,7 @@ _tmp_*
 # local env files
 .env*.local
 .env
+.private.txt
 
 # typescript
 *.tsbuildinfo
