@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "concurrently -k \"npm run dev:server\" \"npm run dev:metro\"",
+    "dev:local": "cross-env DATABASE_URL=./local.db npm run dev",
     "dev:server": "cross-env NODE_ENV=development tsx watch server/_core/index.ts",
     "dev:metro": "cross-env EXPO_USE_METRO_WORKSPACE_ROOT=1 expo start --web --port 8081",
     "build:web": "expo export --platform web --output-dir web-dist",
@@ -23,6 +24,8 @@
     "format": "prettier --write .",
     "test": "vitest run --pool=threads",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
+    "db:local:push": "cross-env DATABASE_URL=./local.db npm run db:push",
+    "seed:local": "cross-env DATABASE_URL=./local.db tsx scripts/seed-products.ts",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "qr": "node scripts/generate_qr.mjs"
@@ -92,6 +95,7 @@
     "@types/node": "^22.19.3",
     "@types/qrcode": "^1.5.6",
     "@types/react": "~19.1.17",
+    "babel-preset-expo": "~54.0.11",
     "concurrently": "^9.2.1",
     "cross-env": "^7.0.3",
     "drizzle-kit": "^0.31.8",
@@ -104,6 +108,6 @@
     "tsx": "^4.21.0",
     "typescript": "~5.9.3",
     "vitest": "^2.1.9",
-    "wrangler": "^4.18.0"
+    "wrangler": "^4.95.0"
   }
 }
