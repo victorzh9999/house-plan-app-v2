@@ -1,32 +1,50 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "house-plans-app",
-  "main": "./server/cloudflare-worker.ts",
-  "compatibility_date": "2026-05-20",
-  "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "./cloudflare-dist",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/assets/images/products/*", "/assets/drawings/*"]
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "house-plans-app",
+	"main": "./server/cloudflare-worker.ts",
+	"compatibility_date": "2026-05-20",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"assets": {
+		"directory": "./cloudflare-dist",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/api/*",
+			"/assets/images/products/*",
+			"/assets/drawings/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "house-plans-db",
+			"database_id": "824974f5-29aa-414f-9d56-92a9692eac3f",
+			"migrations_dir": "./drizzle"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "UPLOADS",
+			"bucket_name": "house-plans-uploads"
+		}
+	],
+	"vars": {
+		"PAYPAL_MODE": "sandbox",
+		"APP_BASE_URL": "https://homeuponline.com"
+	},
+	"observability": {
+		"enabled": true
+	},
+	"routes": [
+  {
+    "pattern": "homeuponline.com",
+    "custom_domain": true
   },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "house-plans-db",
-      "migrations_dir": "./drizzle"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "UPLOADS",
-      "bucket_name": "house-plans-uploads"
-    }
-  ],
-  "vars": {
-    "PAYPAL_MODE": "sandbox"
-  },
-  "observability": {
-    "enabled": true
+  {
+    "pattern": "www.homeuponline.com",
+    "custom_domain": true
   }
+]
 }

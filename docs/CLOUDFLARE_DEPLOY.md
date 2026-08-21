@@ -5,7 +5,7 @@ This repo deploys to Cloudflare as one Worker:
 - Expo web static assets are exported to `cloudflare-dist`.
 - `/api/*` routes run in `server/cloudflare-worker.ts`.
 - D1 replaces the local SQLite file in production.
-- R2 stores uploaded product media.
+- R2 stores uploaded product media. (R2 Object Storage)
 
 ## One-Time Setup
 
@@ -60,8 +60,21 @@ Apply the existing Drizzle SQL migrations to the remote D1 database:
 npm run db:cloudflare:apply
 ```
 
-If you need seed data in production, create a D1-compatible seed SQL file or run
-explicit `wrangler d1 execute` commands against `house-plans-db`.
+Seed the remote production products:
+
+```sh
+npm run db:cloudflare:seed
+```
+
+Check remote product counts:
+
+```sh
+npx wrangler d1 execute house-plans-db --remote --command "SELECT COUNT(*) AS count FROM products;"
+```
+
+Important: local `local.db` and Cloudflare D1 are separate databases. Running
+`npm run seed:local` only fills local development data. It does not seed
+Cloudflare production.
 
 ## Deploy
 
@@ -86,3 +99,20 @@ npm run deploy:cloudflare
 
 The deploy script builds the frontend into `cloudflare-dist` and then runs
 `wrangler deploy`.
+
+The Cloudflare build also copies product media from:
+
+```txt
+assets/images/products
+assets/drawings
+```
+
+into:
+
+```txt
+cloudflare-dist/assets/images/products
+cloudflare-dist/assets/drawings
+```
+
+Without that copy step, D1 can contain product rows while product images and
+drawing links still 404 in production.
